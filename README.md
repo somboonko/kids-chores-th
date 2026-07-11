@@ -2,6 +2,16 @@
 
 แอปให้ลูก ๆ ช่วยทำงานบ้านแล้วสะสมแต้มแลกของรางวัล — ใช้ฟรี 100% ไม่ต้องเช่าเซิร์ฟเวอร์ ไม่ต้องเขียนโค้ดเป็น ข้อมูลทั้งหมดเก็บอยู่ในบัญชี Google ของคุณเอง
 
+## หน้าตาแอป
+
+| เด็กล็อกอินด้วย PIN | เลือกงานที่จะทำ | แต้มและสตรีค | แลกของรางวัล |
+|:---:|:---:|:---:|:---:|
+| <img src="screenshots/kid-login.jpg" width="200"> | <img src="screenshots/kid-home.jpg" width="200"> | <img src="screenshots/kid-points.jpg" width="200"> | <img src="screenshots/kid-rewards.jpg" width="200"> |
+
+| ผู้ปกครองตรวจงานจากรูป | ตั้งค่าทุกอย่างเองได้ | สรุปรายสัปดาห์ | อันดับประจำสัปดาห์ |
+|:---:|:---:|:---:|:---:|
+| <img src="screenshots/parent-review.jpg" width="200"> | <img src="screenshots/parent-settings.jpg" width="200"> | <img src="screenshots/weekly-summary.jpg" width="200"> | <img src="screenshots/leaderboard.jpg" width="200"> |
+
 ## แอปนี้ทำอะไรได้บ้าง
 
 **ฝั่งเด็ก** (ล็อกอินด้วย PIN 4 หลักของตัวเอง)
