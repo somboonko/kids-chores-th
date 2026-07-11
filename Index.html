@@ -1,0 +1,968 @@
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Mali:wght@500;600;700&family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#FDF6EE; --card:#FFFFFF; --ink:#4A3B32; --muted:#A08D80;
+    --mint:#A8E6CF; --peach:#FFD3B6; --pink:#FFAAA5; --sky:#A8D8EA; --lemon:#FDF3B0;
+    --ok:#5DBB8D; --warn:#E8A34E; --bad:#E07A5F; --r:18px;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font-family:'Prompt',sans-serif; font-size:15px; }
+  h1,h2,h3,.mali { font-family:'Mali',cursive; }
+  .card { background:var(--card); border-radius:var(--r);
+          box-shadow:0 2px 10px rgba(74,59,50,.07); }
+  button { font-family:inherit; border:none; cursor:pointer; border-radius:14px; font-size:15px; }
+  input,select,textarea { font-family:inherit; font-size:15px; border:2px solid #EFE3D7;
+                 border-radius:12px; padding:10px 12px; width:100%; background:#fff; color:var(--ink); }
+  input:focus,select:focus,textarea:focus { outline:none; border-color:var(--sky); }
+  .wrap { max-width:520px; margin:0 auto; padding:14px 14px 90px; }
+  .btn { background:var(--mint); color:var(--ink); font-weight:600; padding:13px 20px; width:100%;
+         font-family:'Mali',cursive; font-size:17px; }
+  .btn:disabled { opacity:.45; }
+  .btn2 { background:#F1E8DE; color:var(--ink); padding:13px 20px; width:100%; }
+  .chip { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:999px;
+          font-size:12px; font-weight:500; }
+  .row { display:flex; align-items:center; gap:10px; }
+  .nav { position:fixed; bottom:0; left:0; right:0; background:#fff; display:flex;
+         box-shadow:0 -2px 12px rgba(74,59,50,.08); z-index:10; }
+  .nav button { flex:1; background:none; padding:9px 0 10px; display:flex; flex-direction:column;
+                align-items:center; gap:2px; font-size:11px; color:var(--muted); border-radius:0; }
+  .nav button.on { color:var(--ink); font-weight:600; }
+  .overlay { position:fixed; inset:0; background:rgba(74,59,50,.45); z-index:20; display:flex;
+             align-items:flex-end; justify-content:center; }
+  .sheet { background:var(--bg); border-radius:24px 24px 0 0; width:100%; max-width:520px;
+           max-height:92vh; overflow-y:auto; padding:20px 18px 26px; }
+  .err { color:#c2410c; font-size:12px; padding:8px 12px; background:#fff5f5; border-radius:8px; margin:8px 0; }
+  .okmsg { color:#166534; font-size:12px; padding:8px 12px; background:#f0fdf4; border-radius:8px; margin:8px 0; }
+  .avchip { border-radius:999px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .lbl { font-size:12px; color:var(--muted); margin:10px 0 4px; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-7px)} 75%{transform:translateX(7px)} }
+  .shake { animation:shake .3s 2; }
+  @keyframes popstar { 0%{transform:scale(.2) rotate(0deg);opacity:0} 50%{transform:scale(1.25) rotate(12deg);opacity:1} 100%{transform:scale(1) rotate(0deg);opacity:1} }
+  .celebrate { position:fixed; inset:0; background:rgba(253,246,238,.94); z-index:40; display:flex;
+               flex-direction:column; align-items:center; justify-content:center; gap:14px; }
+  .celebrate svg { animation:popstar .6s ease-out; }
+  .pin-dot { width:16px; height:16px; border-radius:50%; border:2px solid var(--muted); }
+  .pin-dot.full { background:var(--ink); border-color:var(--ink); }
+  .padbtn { width:72px; height:58px; background:#fff; font-size:24px; font-family:'Mali',cursive;
+            box-shadow:0 2px 6px rgba(74,59,50,.08); }
+  .seg { display:flex; background:#F1E8DE; border-radius:14px; padding:4px; }
+  .seg button { flex:1; padding:9px 0; background:none; font-weight:500; color:var(--muted); }
+  .seg button.on { background:#fff; color:var(--ink); box-shadow:0 1px 4px rgba(74,59,50,.1); }
+  .daychip { width:34px; height:34px; border-radius:50%; background:#F1E8DE; color:var(--muted); font-size:12px; }
+  .daychip.on { background:var(--sky); color:var(--ink); font-weight:600; }
+</style>
+<div id="root"></div>
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script>
+  window.__DATA__ = (function(){
+    try {
+      var b = atob('<?!= initData ?>');
+      var bytes = Uint8Array.from(b, function(c){ return c.charCodeAt(0); });
+      return JSON.parse(new TextDecoder('utf-8').decode(bytes));
+    } catch(e) { return null; }
+  })();
+</script>
+<script>
+const h = React.createElement;
+
+// ===== Scoring.gs verbatim copy — keep in sync =====
+function _mins(hhmm) { const p = String(hhmm).split(':'); return (+p[0]) * 60 + (+p[1]); }
+function slotStatus(slot, now) {
+  const wd = String(slot.weekdays || '').split(',').map(Number);
+  if (!wd.includes(now.getDay())) return 'closed';
+  const t = now.getHours() * 60 + now.getMinutes();
+  if (t < _mins(slot.start) || t > _mins(slot.end)) return 'closed';
+  return t < _mins(slot.fullUntil) ? 'full' : 'late';
+}
+function pointsFor(basePoints, status, isTeam, settings, bonusPct) {
+  if (status === 'closed') return 0;
+  let p = Number(basePoints) * (status === 'full' ? 1 : Number(settings.lateRatePct) / 100);
+  p = p * ((Number(bonusPct) || 100) / 100); // per-slot multiplier, default 100%
+  if (isTeam) p = p * Number(settings.teamworkRatePct) / 100;
+  return Math.round(p);
+}
+function _addDays(dstr, n) {
+  const d = new Date(dstr + 'T00:00:00');
+  d.setDate(d.getDate() + n);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function calcStreak(days, todayStr) {
+  const set = new Set(days);
+  let cur = set.has(todayStr) ? todayStr : _addDays(todayStr, -1);
+  if (!set.has(cur)) return 0;
+  let n = 0;
+  while (set.has(cur)) { n++; cur = _addDays(cur, -1); }
+  return n;
+}
+function weekPoints(submissions, kidId, mondayStr) {
+  const end = _addDays(mondayStr, 7);
+  let b = 0;
+  submissions.forEach(s => {
+    if (s.status === 'approved' && String(s.kidIds).split(',').includes(kidId)
+        && s.date >= mondayStr && s.date < end)
+      b += Number(s.pointsAwardedPerKid) || 0;
+  });
+  return b;
+}
+function badgeFor(streak) {
+  const tiers = [30, 14, 7, 3];
+  for (let i = 0; i < tiers.length; i++) if (streak >= tiers[i]) return tiers[i];
+  return null;
+}
+// ===== end Scoring copy =====
+
+function isOn(v) { return v === true || String(v).toUpperCase() === 'TRUE'; }
+function mondayOf(dstr) {
+  const d = new Date(dstr + 'T00:00:00');
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function autoTime(v) {
+  const d = v.replace(/\D/g, '').slice(0, 4);
+  return d.length > 2 ? d.slice(0, 2) + ':' + d.slice(2) : d;
+}
+function fmtDate(dstr) { // YYYY-MM-DD -> DD/MM
+  const p = String(dstr).split('-');
+  return p.length === 3 ? p[2] + '/' + p[1] : dstr;
+}
+function fmtTime(iso) {
+  const d = new Date(iso);
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+
+// ===== SVG icon set (line icons, no emoji) =====
+const ICONS = {
+  broom:  ['M19 3 L11 11', 'M11 11 L5 17 Q4 21 8 20 L14 14 Z'],
+  dishes: ['M4 11 h16', 'M4 11 a8 8 0 0 0 16 0', 'M9 4 c0 2 6 2 6 4'],
+  mop:    ['M12 3 v9', 'M7 12 h10', 'M7 12 l-1 7', 'M12 12 v7', 'M17 12 l1 7'],
+  laundry:['M8 4 L4 8 L7 11 L7 20 H17 L17 11 L20 8 L16 4 A4 4 0 0 1 8 4 Z'],
+  trash:  ['M4 7 h16', 'M9 7 V4 h6 v3', 'M6 7 l1 13 h10 l1 -13', 'M10 11 v6', 'M14 11 v6'],
+  bed:    ['M3 6 v12', 'M3 15 h18', 'M21 18 v-6 a2 2 0 0 0 -2 -2 H3', 'M6 11 a1.5 1.5 0 1 0 .01 0'],
+  plant:  ['M9 21 h6 l1 -6 H8 Z', 'M12 15 V9', 'M12 9 C12 5 9 4 6 4 C6 8 9 9 12 9', 'M12 9 C12 6 15 5 18 5 C18 8 15 9 12 9'],
+  table:  ['M3 8 h18', 'M6 8 v10', 'M18 8 v10', 'M6 13 h12'],
+  star:   ['M12 3 L14.5 9 L21 9.5 L16 13.8 L17.7 20 L12 16.5 L6.3 20 L8 13.8 L3 9.5 L9.5 9 Z'],
+  camera: ['M3 8 h4 l2 -3 h6 l2 3 h4 v11 H3 Z', 'M12 17 a4 4 0 1 0 0 -8 a4 4 0 0 0 0 8'],
+  gift:   ['M4 10 h16 v10 H4 Z', 'M4 10 V7 h16 v3', 'M12 7 v13', 'M12 7 C10 3 6 4 7 7', 'M12 7 C14 3 18 4 17 7'],
+  trophy: ['M7 4 h10 v5 a5 5 0 0 1 -10 0 Z', 'M7 5 H4 a3 4 0 0 0 4 5', 'M17 5 h3 a3 4 0 0 1 -4 5', 'M12 14 v4', 'M8 20 h8'],
+  flame:  ['M12 3 C15 7 18 10 18 14 A6 6 0 0 1 6 14 C6 10 9 7 12 3 Z', 'M12 13 c-1.5 1.5 -2 2.5 -2 3.5 a2 2 0 0 0 4 0 c0 -1 -.5 -2 -2 -3.5'],
+  check:  ['M4 13 L9 18 L20 6'],
+  x:      ['M5 5 L19 19', 'M19 5 L5 19'],
+  clock:  ['M12 3 a9 9 0 1 0 .01 0', 'M12 7 v5 l4 2'],
+  coin:   ['M12 3 a9 9 0 1 0 .01 0', 'M12 7 a5 5 0 1 0 .01 0'],
+  users:  ['M9 5 a3.5 3.5 0 1 0 .01 0', 'M2.5 20 a6.5 6.5 0 0 1 13 0', 'M16 6 a3 3 0 1 1 1.5 5.6', 'M15.5 13.6 A6.5 6.5 0 0 1 21.5 20'],
+  back:   ['M15 5 L8 12 L15 19'],
+  settings:['M12 8 a4 4 0 1 0 .01 0', 'M12 2 v3', 'M12 19 v3', 'M2 12 h3', 'M19 12 h3', 'M4.9 4.9 l2.1 2.1', 'M17 17 l2.1 2.1', 'M19.1 4.9 L17 7', 'M7 17 l-2.1 2.1'],
+  home:   ['M4 11 L12 4 L20 11', 'M6 10 V20 H18 V10'],
+  empty:  ['M12 4 a8 8 0 1 0 .01 0', 'M8.5 12 q1 1 2 0', 'M13.5 12 q1 1 2 0', 'M9.5 16 h5'],
+  cat:    ['M12 5 a7 7 0 1 0 .01 0', 'M6.5 7 L5 2.5 L9.5 5', 'M17.5 7 L19 2.5 L14.5 5', 'M9 12 l.01 0', 'M15 12 l.01 0', 'M12 14 l-1 1.5 h2 Z'],
+  dog:    ['M12 5 a7 7 0 1 0 .01 0', 'M6 6 C3 7 3 11 5.5 12', 'M18 6 C21 7 21 11 18.5 12', 'M9 12 l.01 0', 'M15 12 l.01 0', 'M12 15 l.01 0', 'M10 17 q2 1.5 4 0'],
+  rabbit: ['M12 8 a6.5 6.5 0 1 0 .01 0', 'M9 8 C7 2 11 1 10.5 7', 'M15 8 C17 2 13 1 13.5 7', 'M10 13 l.01 0', 'M14 13 l.01 0', 'M12 15.5 l-.8 1 h1.6 Z'],
+  bear:   ['M12 6 a7 7 0 1 0 .01 0', 'M6 6 a2.2 2.2 0 1 0 .01 0', 'M18 6 a2.2 2.2 0 1 0 .01 0', 'M9.5 12 l.01 0', 'M14.5 12 l.01 0', 'M10.5 16.5 q1.5 1 3 0'],
+  panda:  ['M12 6 a7 7 0 1 0 .01 0', 'M6 6 a2.2 2.2 0 1 0 .01 0', 'M18 6 a2.2 2.2 0 1 0 .01 0', 'M9 12 a1.6 2 0 1 0 .01 0', 'M15 12 a1.6 2 0 1 0 .01 0', 'M12 15.5 l.01 0'],
+  fox:    ['M12 6 a7 7 0 1 0 .01 0', 'M6.5 8 L5 3 L10 5.5', 'M17.5 8 L19 3 L14 5.5', 'M9.5 12 l.01 0', 'M14.5 12 l.01 0', 'M12 16 l-1 -1.2 h2 Z']
+};
+function Icon(id, size, color) {
+  return h('svg', { width: size || 22, height: size || 22, viewBox: '0 0 24 24',
+      style: { color: color || 'currentColor', flexShrink: 0 }, fill: 'none',
+      stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' },
+    (ICONS[id] || ICONS.star).map((d, i) => h('path', { key: i, d })));
+}
+function AvChip(kid, size) {
+  const s = size || 44;
+  return h('div', { className: 'avchip', style: { width: s, height: s, background: (kid && kid.accentColor) || '#EEE' } },
+    Icon((kid && kid.avatarId) || 'cat', s * 0.62, '#4A3B32'));
+}
+
+const CHORE_ICONS = ['broom', 'dishes', 'mop', 'laundry', 'trash', 'bed', 'plant', 'table'];
+const REWARD_ICONS = ['gift', 'coin', 'trophy', 'star'];
+const AVATARS = ['cat', 'dog', 'rabbit', 'bear', 'panda', 'fox'];
+const SWATCHES = ['#FFAAA5', '#A8D8EA', '#A8E6CF', '#FFD3B6', '#CBAACB'];
+const DAY_TH = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+const KID_SCREENS = ['home', 'points', 'shop', 'board'];
+const ADMIN_SCREENS = ['queue', 'dashboard', 'settings'];
+
+class App extends React.Component {
+  constructor(p) {
+    super(p);
+    this.state = {
+      screen: 'login', role: null, kid: null, loading: true, saving: false, saveErr: '',
+      kids: [], chores: [], slots: [], submissions: [], rewards: [], redemptions: [],
+      parents: [], wishes: [], wishText: '', balances: {}, settings: {}, today: '',
+      pinKid: null, pinVal: '', pinShake: false, adminMode: false, adminU: '', adminP: '',
+      showSubmit: null, photoB64: null, teamKidId: null, celebrate: false,
+      queueTab: 'subs', rejectId: null, rejectReason: '', photoView: null, quality: {},
+      confirmReward: null, edit: null, ratesDraft: null
+    };
+  }
+
+  componentDidMount() {
+    const d = window.__DATA__;
+    const sess = JSON.parse(localStorage.getItem('kc_session') || 'null');
+    const valid = KID_SCREENS.concat(ADMIN_SCREENS, ['login']);
+    const hashScreen = () => { const s = location.hash.replace('#', ''); return valid.includes(s) ? s : null; };
+    window.addEventListener('popstate', () => {
+      const s = hashScreen(); if (!s || !this.state.role) return;
+      this.setState({ screen: s });
+      google.script.run.withSuccessHandler(x => this.setState(x)).withFailureHandler(() => {}).getData();
+    });
+    if (d) this.setState(Object.assign({}, d, { loading: false }));
+    else google.script.run.withSuccessHandler(x => this.setState(Object.assign({}, x, { loading: false }))).withFailureHandler(() => this.setState({ loading: false })).getData();
+    if (sess && sess.role === 'kid') {
+      google.script.run.withSuccessHandler(r =>
+        this.setState({ role: 'kid', kid: r.kid, screen: 'home' })
+      ).withFailureHandler(() => localStorage.removeItem('kc_session'))
+       .loginKid(sess.kidId, sess.pin);
+    } else if (sess && sess.role === 'admin') {
+      // ponytail: admin session trusted from localStorage, family app
+      this.setState({ role: 'admin', screen: 'queue' });
+    }
+    this.tick = setInterval(() => this.forceUpdate(), 30000); // live point values
+  }
+  componentWillUnmount() { clearInterval(this.tick); }
+
+  go(s) {
+    history.pushState(null, '', '#' + s);
+    this.setState({ screen: s, saveErr: '' });
+    google.script.run.withSuccessHandler(d => this.setState(d)).withFailureHandler(() => {}).getData();
+  }
+  logout() {
+    localStorage.removeItem('kc_session');
+    this.setState({ role: null, kid: null, screen: 'login', pinKid: null, pinVal: '', adminMode: false });
+  }
+  run(fn, args, extra) { // standard write-call wrapper: refresh data + close dialogs
+    this.setState({ saving: true, saveErr: '' });
+    google.script.run
+      .withSuccessHandler(d => this.setState(Object.assign({}, d, { saving: false }, extra || {})))
+      .withFailureHandler(err => this.setState({ saving: false, saveErr: (err && err.message) || 'ไม่สำเร็จ' }))
+      [fn].apply(null, args);
+  }
+
+  // ---------- lookups ----------
+  kidById(id) { return this.state.kids.find(k => k.id === id) || {}; }
+  choreById(id) { return this.state.chores.find(c => c.id === id) || {}; }
+  slotById(id) { return this.state.slots.find(s => s.id === id) || {}; }
+  rewardById(id) { return this.state.rewards.find(r => r.id === id) || {}; }
+  activeKids() { return this.state.kids.filter(k => isOn(k.active)); }
+  subFor(choreId, slotId) {
+    return this.state.submissions.find(s => s.date === this.state.today
+      && s.choreId === choreId && s.slotId === slotId && s.status !== 'rejected');
+  }
+  streakOf(kidId) {
+    const days = this.state.submissions
+      .filter(s => s.status === 'approved' && String(s.kidIds).split(',').includes(kidId))
+      .map(s => s.date);
+    return calcStreak(days, this.state.today);
+  }
+
+  // ---------- login ----------
+  loginKidTap(kidId, pin) {
+    this.setState({ saving: true, saveErr: '' });
+    google.script.run.withSuccessHandler(r => {
+      localStorage.setItem('kc_session', JSON.stringify({ role: 'kid', kidId: kidId, pin: pin }));
+      this.setState({ role: 'kid', kid: r.kid, saving: false, pinVal: '', pinKid: null });
+      this.go('home');
+    }).withFailureHandler(() => {
+      this.setState({ saving: false, pinVal: '', pinShake: true, saveErr: 'PIN ไม่ถูกต้อง ลองใหม่นะ' });
+      setTimeout(() => this.setState({ pinShake: false }), 700);
+    }).loginKid(kidId, pin);
+  }
+  loginAdminGo() {
+    this.setState({ saving: true, saveErr: '' });
+    google.script.run.withSuccessHandler(() => {
+      localStorage.setItem('kc_session', JSON.stringify({ role: 'admin' }));
+      this.setState({ role: 'admin', saving: false, adminU: '', adminP: '' });
+      this.go('queue');
+    }).withFailureHandler(err => this.setState({ saving: false, saveErr: (err && err.message) || 'เข้าสู่ระบบไม่สำเร็จ' }))
+      .loginAdmin(this.state.adminU, this.state.adminP);
+  }
+
+  renderLogin() {
+    const st = this.state;
+    if (st.adminMode) return h('div', { className: 'wrap', style: { paddingTop: 60 } },
+      h('h2', { style: { textAlign: 'center' } }, 'สำหรับผู้ปกครอง'),
+      h('div', { className: 'card', style: { padding: 20 } },
+        h('div', { className: 'lbl' }, 'ชื่อผู้ใช้'),
+        h('input', { value: st.adminU, onChange: e => this.setState({ adminU: e.target.value }) }),
+        h('div', { className: 'lbl' }, 'รหัสผ่าน'),
+        h('input', { type: 'password', value: st.adminP, onChange: e => this.setState({ adminP: e.target.value }) }),
+        st.saveErr && h('div', { className: 'err' }, st.saveErr),
+        h('button', { className: 'btn', style: { marginTop: 14 }, disabled: st.saving, onClick: () => this.loginAdminGo() }, st.saving ? 'กำลังเข้า...' : 'เข้าสู่ระบบ'),
+        h('button', { className: 'btn2', style: { marginTop: 8 }, onClick: () => this.setState({ adminMode: false, saveErr: '' }) }, 'กลับ')));
+    if (st.pinKid) {
+      const dots = [0, 1, 2, 3].map(i => h('div', { key: i, className: 'pin-dot' + (st.pinVal.length > i ? ' full' : '') }));
+      const press = d => {
+        if (st.saving) return;
+        const v = (st.pinVal + d).slice(0, 4);
+        this.setState({ pinVal: v, saveErr: '' });
+        if (v.length === 4) this.loginKidTap(st.pinKid.id, v);
+      };
+      return h('div', { className: 'wrap', style: { paddingTop: 40, textAlign: 'center' } },
+        h('div', { style: { display: 'flex', justifyContent: 'center' } }, AvChip(st.pinKid, 74)),
+        h('h2', { style: { margin: '10px 0 4px' } }, 'สวัสดี ' + st.pinKid.name),
+        h('div', { style: { color: 'var(--muted)', fontSize: 13 } }, 'ใส่ PIN 4 หลัก'),
+        h('div', { className: 'row' + (st.pinShake ? ' shake' : ''), style: { justifyContent: 'center', gap: 14, margin: '18px 0' } }, dots),
+        st.saveErr && h('div', { className: 'err', style: { display: 'inline-block' } }, st.saveErr),
+        h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, 72px)', gap: 12, justifyContent: 'center', marginTop: 10 } },
+          ['1','2','3','4','5','6','7','8','9'].map(d => h('button', { key: d, className: 'padbtn', onClick: () => press(d) }, d)),
+          h('div'),
+          h('button', { className: 'padbtn', onClick: () => press('0') }, '0'),
+          h('button', { className: 'padbtn', onClick: () => this.setState({ pinVal: st.pinVal.slice(0, -1) }) }, Icon('back', 22))),
+        h('button', { className: 'btn2', style: { marginTop: 22, maxWidth: 240 }, onClick: () => this.setState({ pinKid: null, pinVal: '', saveErr: '' }) }, 'เลือกคนอื่น'));
+    }
+    return h('div', { className: 'wrap', style: { paddingTop: 46 } },
+      h('div', { style: { textAlign: 'center', marginBottom: 22 } },
+        h('div', { style: { display: 'flex', justifyContent: 'center', color: 'var(--warn)' } }, Icon('star', 44)),
+        h('h1', { style: { margin: '6px 0 2px' } }, 'งานบ้านที่ฉันรัก'),
+        h('div', { style: { color: 'var(--muted)', fontSize: 13 } }, 'ทำงานบ้าน สะสมแต้ม แลกรางวัล')),
+      st.loading ? h('div', { style: { textAlign: 'center', color: 'var(--muted)' } }, 'กำลังโหลด...') :
+      this.activeKids().map(k => h('button', { key: k.id, className: 'card row', style: { width: '100%', padding: 16, marginBottom: 12, textAlign: 'left' },
+          onClick: () => this.setState({ pinKid: k, pinVal: '', saveErr: '' }) },
+        AvChip(k, 52),
+        h('div', { className: 'mali', style: { fontSize: 20, fontWeight: 600 } }, k.name),
+        h('div', { style: { marginLeft: 'auto', color: 'var(--muted)' } }, Icon('back', 20)))),
+      h('div', { style: { textAlign: 'center', marginTop: 26 } },
+        h('button', { style: { background: 'none', color: 'var(--muted)', fontSize: 13, textDecoration: 'underline' },
+          onClick: () => this.setState({ adminMode: true, saveErr: '' }) }, 'สำหรับผู้ปกครอง')));
+  }
+
+  // ---------- kid: home ----------
+  openSubmit(chore, slot) { this.setState({ showSubmit: { chore, slot }, photoB64: null, teamKidId: null, saveErr: '' }); }
+
+  onPhoto(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const img = new Image();
+    img.onload = () => {
+      const max = 1080, k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      this.setState({ photoB64: c.toDataURL('image/jpeg', 0.7).split(',')[1] });
+      URL.revokeObjectURL(img.src);
+    };
+    img.src = URL.createObjectURL(file);
+    e.target.value = '';
+  }
+
+  submitChoreGo() {
+    const st = this.state;
+    if (!st.photoB64) { this.setState({ saveErr: 'ถ่ายรูปงานก่อนนะ' }); return; }
+    const kidIds = st.teamKidId ? st.kid.id + ',' + st.teamKidId : st.kid.id;
+    this.setState({ saving: true, saveErr: '' });
+    google.script.run
+      .withSuccessHandler(d => {
+        this.setState(Object.assign({}, d, { saving: false, showSubmit: null, photoB64: null, teamKidId: null, celebrate: true }));
+        setTimeout(() => this.setState({ celebrate: false }), 1700);
+      })
+      .withFailureHandler(err => this.setState({ saving: false, saveErr: (err && err.message) || 'ส่งไม่สำเร็จ' }))
+      .submitChore({ choreId: st.showSubmit.chore.id, slotId: st.showSubmit.slot.id, kidIds: kidIds, photoB64: st.photoB64, mime: 'image/jpeg' });
+  }
+
+  renderSubmitModal() {
+    const st = this.state, { chore, slot } = st.showSubmit;
+    const now = new Date();
+    const status = slotStatus(slot, now);
+    const solo = pointsFor(chore.basePoints, status, false, st.settings, slot.bonusPct);
+    const team = pointsFor(chore.basePoints, status, true, st.settings, slot.bonusPct);
+    const others = this.activeKids().filter(k => k.id !== st.kid.id);
+    return h('div', { className: 'overlay', onMouseDown: e => { if (e.target === e.currentTarget) this.setState({ showSubmit: null }); } },
+      h('div', { className: 'sheet' },
+        h('div', { className: 'row' },
+          h('div', { className: 'avchip', style: { width: 46, height: 46, background: 'var(--lemon)' } }, Icon(chore.iconId, 26)),
+          h('div', null,
+            h('div', { className: 'mali', style: { fontSize: 19, fontWeight: 600 } }, chore.name),
+            h('div', { style: { fontSize: 12, color: 'var(--muted)' } }, slot.name + ' ' + slot.start + '-' + slot.end))),
+        h('div', { className: 'row', style: { margin: '12px 0', gap: 6 } },
+          Icon('coin', 18, 'var(--warn)'),
+          h('span', { className: 'mali', style: { fontSize: 17, fontWeight: 600 } }, 'ได้ ' + (st.teamKidId ? team : solo) + ' แต้ม'),
+          status === 'late' && h('span', { className: 'chip', style: { background: 'var(--peach)' } }, 'ช้าไปหน่อย')),
+        h('input', { type: 'file', accept: 'image/*', capture: 'environment', id: 'photoIn', style: { display: 'none' }, onChange: e => this.onPhoto(e) }),
+        h('label', { htmlFor: 'photoIn' },
+          st.photoB64
+            ? h('img', { src: 'data:image/jpeg;base64,' + st.photoB64, style: { width: '100%', borderRadius: 14, maxHeight: 260, objectFit: 'cover' } })
+            : h('div', { className: 'card', style: { padding: 30, textAlign: 'center', border: '2px dashed #E5D5C5', boxShadow: 'none', color: 'var(--muted)' } },
+                h('div', { style: { display: 'flex', justifyContent: 'center' } }, Icon('camera', 34)),
+                h('div', { style: { marginTop: 6, fontSize: 13 } }, 'แตะเพื่อถ่ายรูปงานที่ทำเสร็จ'))),
+        others.length > 0 && h('div', null,
+          h('div', { className: 'lbl', style: { marginTop: 14 } }, 'ทำด้วยกันกับ... (ได้คนละ ' + team + ' แต้ม)'),
+          h('div', { className: 'row', style: { flexWrap: 'wrap' } },
+            others.map(k => h('button', { key: k.id, className: 'row',
+              style: { padding: '7px 14px 7px 8px', borderRadius: 999, gap: 6,
+                background: st.teamKidId === k.id ? k.accentColor : '#F1E8DE' },
+              onClick: () => this.setState({ teamKidId: st.teamKidId === k.id ? null : k.id }) },
+              AvChip(k, 26), k.name)))),
+        st.saveErr && h('div', { className: 'err' }, st.saveErr),
+        h('button', { className: 'btn', style: { marginTop: 14 }, disabled: st.saving, onClick: () => this.submitChoreGo() }, st.saving ? 'กำลังส่ง...' : 'ส่งงาน'),
+        h('button', { className: 'btn2', style: { marginTop: 8 }, onClick: () => this.setState({ showSubmit: null, saveErr: '' }) }, 'ยกเลิก')));
+  }
+
+  renderHome() {
+    const st = this.state, now = new Date();
+    const streak = this.streakOf(st.kid.id);
+    const badge = badgeFor(streak);
+    const slots = st.slots.filter(s => isOn(s.active)).sort((a, b) => _mins(a.start) - _mins(b.start));
+    return h('div', { className: 'wrap' },
+      h('div', { className: 'card row', style: { padding: 14, marginBottom: 16 } },
+        AvChip(st.kid, 50),
+        h('div', null,
+          h('div', { className: 'mali', style: { fontSize: 19, fontWeight: 600 } }, 'สวัสดี ' + st.kid.name),
+          h('div', { className: 'row', style: { gap: 4, fontSize: 12, color: 'var(--muted)' } },
+            Icon('flame', 15, streak > 0 ? 'var(--bad)' : 'var(--muted)'),
+            'ทำต่อเนื่อง ' + streak + ' วัน', badge && (' (เหรียญ ' + badge + ' วัน)'))),
+        h('button', { style: { marginLeft: 'auto', background: 'none', color: 'var(--muted)' }, onClick: () => this.logout() }, Icon('x', 20))),
+      slots.map(slot => {
+        const status = slotStatus(slot, now);
+        const chores = st.chores.filter(c => isOn(c.active) && String(c.slotIds).split(',').includes(slot.id));
+        if (!chores.length) return null;
+        const openToday = String(slot.weekdays || '').split(',').map(Number).includes(now.getDay());
+        const notStarted = status === 'closed' && openToday && (now.getHours() * 60 + now.getMinutes()) < _mins(slot.start);
+        const chipStyle = status === 'full' ? { background: 'var(--mint)' } : status === 'late' ? { background: 'var(--peach)' } : { background: '#EEE7DE', color: 'var(--muted)' };
+        const chipText = status === 'full' ? 'ตอนนี้ได้เต็ม' : status === 'late' ? 'เหลือ ' + st.settings.lateRatePct + '%' : notStarted ? 'ยังไม่เริ่ม' : 'ปิดแล้ว';
+        return h('div', { key: slot.id, style: { marginBottom: 18 } },
+          h('div', { className: 'row', style: { marginBottom: 8 } },
+            h('h3', { style: { margin: 0 } }, slot.name),
+            h('span', { style: { fontSize: 12, color: 'var(--muted)' } }, slot.start + '-' + slot.end + ' (เต็มก่อน ' + slot.fullUntil + ')'),
+            (Number(slot.bonusPct) || 100) !== 100 && h('span', { className: 'chip', style: { background: 'var(--lemon)' } }, 'แต้ม x' + (Number(slot.bonusPct) / 100)),
+            h('span', { className: 'chip', style: Object.assign({ marginLeft: 'auto' }, chipStyle) }, chipText)),
+          chores.map(c => {
+            const sub = this.subFor(c.id, slot.id);
+            const rej = st.submissions.find(s => s.date === st.today && s.choreId === c.id && s.slotId === slot.id
+              && s.status === 'rejected' && String(s.kidIds).split(',').includes(st.kid.id));
+            const pts = pointsFor(c.basePoints, status === 'closed' ? 'full' : status, false, st.settings, slot.bonusPct);
+            const fullPts = pointsFor(c.basePoints, 'full', false, st.settings, slot.bonusPct);
+            const clickable = !sub && status !== 'closed';
+            return h('button', { key: c.id, className: 'card row', disabled: !clickable,
+                style: { width: '100%', padding: 13, marginBottom: 10, textAlign: 'left', opacity: (status === 'closed' && !sub) ? 0.55 : 1 },
+                onClick: () => clickable && this.openSubmit(c, slot) },
+              h('div', { className: 'avchip', style: { width: 42, height: 42, background: 'var(--lemon)' } }, Icon(c.iconId, 24)),
+              h('div', { style: { flex: 1 } },
+                h('div', { style: { fontWeight: 500 } }, c.name),
+                rej && !sub && h('div', { style: { fontSize: 11, color: 'var(--bad)' } }, 'ไม่ผ่าน: ' + (rej.rejectReason || 'ลองใหม่ได้เลย'))),
+              sub
+                ? (sub.status === 'approved'
+                    ? h('span', { className: 'chip', style: { background: 'var(--mint)' } }, Icon('check', 14), '+' + sub.pointsAwardedPerKid)
+                    : h('span', { className: 'chip', style: { background: 'var(--lemon)' } }, Icon('clock', 14), 'รอตรวจ'))
+                : status === 'closed'
+                    ? h('span', { style: { fontSize: 12, color: 'var(--muted)' } }, notStarted ? 'เริ่ม ' + slot.start : 'นอกเวลา')
+                    : h('span', { className: 'row', style: { gap: 4 } },
+                        Icon('coin', 16, 'var(--warn)'),
+                        h('span', { className: 'mali', style: { fontWeight: 600 } }, pts),
+                        status === 'late' && h('s', { style: { fontSize: 11, color: 'var(--muted)' } }, fullPts)));
+          }));
+      }),
+      st.showSubmit && this.renderSubmitModal(),
+      st.celebrate && h('div', { className: 'celebrate' },
+        Icon('star', 90, 'var(--warn)'),
+        h('div', { className: 'mali', style: { fontSize: 22, fontWeight: 600 } }, 'ส่งงานแล้ว เก่งมาก!'),
+        h('div', { style: { color: 'var(--muted)', fontSize: 13 } }, 'รอผู้ปกครองตรวจนะ')));
+  }
+
+  // ---------- kid: points ----------
+  kidHistory(kidId) {
+    const subs = this.state.submissions
+      .filter(s => String(s.kidIds).split(',').includes(kidId))
+      .map(s => ({ t: s.submittedAt, kind: 'sub', s: s }));
+    const reds = this.state.redemptions
+      .filter(r => r.kidId === kidId)
+      .map(r => ({ t: r.requestedAt, kind: 'red', r: r }));
+    return subs.concat(reds).sort((a, b) => (b.t < a.t ? -1 : 1));
+  }
+
+  renderPoints() {
+    const st = this.state, kid = st.kid;
+    const streak = this.streakOf(kid.id);
+    return h('div', { className: 'wrap' },
+      h('div', { className: 'card', style: { padding: 22, textAlign: 'center', background: 'linear-gradient(135deg, ' + kid.accentColor + '55, #fff 70%)' } },
+        h('div', { className: 'row', style: { justifyContent: 'center', gap: 8 } },
+          Icon('coin', 30, 'var(--warn)'),
+          h('span', { className: 'mali', style: { fontSize: 40, fontWeight: 700 } }, st.balances[kid.id] || 0)),
+        h('div', { style: { color: 'var(--muted)', fontSize: 13 } }, 'แต้มสะสมของ' + kid.name)),
+      h('div', { className: 'card', style: { padding: 16, marginTop: 12 } },
+        h('div', { className: 'row', style: { gap: 6, marginBottom: 10 } },
+          Icon('flame', 20, streak > 0 ? 'var(--bad)' : 'var(--muted)'),
+          h('span', { style: { fontWeight: 500 } }, 'ทำต่อเนื่อง ' + streak + ' วัน')),
+        h('div', { className: 'row', style: { justifyContent: 'space-around' } },
+          [3, 7, 14, 30].map(t => {
+            const got = streak >= t;
+            return h('div', { key: t, style: { textAlign: 'center', color: got ? 'var(--warn)' : '#D8CCC0' } },
+              Icon('trophy', 34),
+              h('div', { style: { fontSize: 11, color: got ? 'var(--ink)' : 'var(--muted)' } }, t + ' วัน'));
+          }))),
+      h('h3', null, 'ประวัติ'),
+      this.kidHistory(kid.id).map((it, i) => {
+        if (it.kind === 'sub') {
+          const s = it.s, chore = this.choreById(s.choreId);
+          const team = String(s.kidIds).split(',').length > 1;
+          return h('div', { key: i, className: 'card row', style: { padding: 11, marginBottom: 8 } },
+            h('div', { className: 'avchip', style: { width: 36, height: 36, background: 'var(--lemon)' } }, Icon(chore.iconId, 20)),
+            h('div', { style: { flex: 1 } },
+              h('div', { style: { fontSize: 14 } }, chore.name, team && h('span', { style: { color: 'var(--muted)', fontSize: 11 } }, ' (ทำด้วยกัน)')),
+              h('div', { style: { fontSize: 11, color: 'var(--muted)' } }, fmtDate(s.date) + ' ' + fmtTime(s.submittedAt))),
+            s.status === 'approved' && h('span', { style: { color: 'var(--ok)', fontWeight: 600 } }, '+' + s.pointsAwardedPerKid),
+            s.status === 'pending' && h('span', { className: 'chip', style: { background: 'var(--lemon)' } }, 'รอตรวจ'),
+            s.status === 'rejected' && h('span', { className: 'chip', style: { background: '#FBE3DC', color: 'var(--bad)' } }, 'ไม่ผ่าน'));
+        }
+        const r = it.r, rw = this.rewardById(r.rewardId);
+        return h('div', { key: i, className: 'card row', style: { padding: 11, marginBottom: 8 } },
+          h('div', { className: 'avchip', style: { width: 36, height: 36, background: '#F3E8FF' } }, Icon(rw.iconId || 'gift', 20)),
+          h('div', { style: { flex: 1 } },
+            h('div', { style: { fontSize: 14 } }, rw.name || 'ของรางวัล'),
+            h('div', { style: { fontSize: 11, color: 'var(--muted)' } }, fmtDate(r.requestedAt.slice(0, 10)))),
+          r.status === 'rejected'
+            ? h('span', { className: 'chip', style: { background: '#FBE3DC', color: 'var(--bad)' } }, 'ไม่อนุมัติ')
+            : h('span', { style: { color: 'var(--bad)', fontWeight: 600 } }, '-' + r.points),
+          r.status === 'pending' && h('span', { className: 'chip', style: { background: 'var(--lemon)', marginLeft: 6 } }, 'รอ'));
+      }));
+  }
+
+  // ---------- kid: shop ----------
+  renderShop() {
+    const st = this.state, kid = st.kid;
+    const bal = st.balances[kid.id] || 0;
+    const myPending = st.redemptions.filter(r => r.kidId === kid.id && r.status === 'pending');
+    return h('div', { className: 'wrap' },
+      h('div', { className: 'row', style: { marginBottom: 14 } },
+        h('h2', { style: { margin: 0 } }, 'ของรางวัล'),
+        h('span', { className: 'chip', style: { background: 'var(--lemon)', marginLeft: 'auto', fontSize: 14 } },
+          Icon('coin', 16, 'var(--warn)'), bal + ' แต้ม')),
+      h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 } },
+        st.rewards.filter(r => isOn(r.active)).map(r => {
+          const limit = Number(r.limitCount) || 0;
+          const PER_TH = { day: 'วันนี้', week: 'สัปดาห์นี้', month: 'เดือนนี้' };
+          let left = null, perTxt = '';
+          if (limit) {
+            const period = r.limitPeriod || 'month';
+            const start = period === 'day' ? st.today
+              : period === 'week' ? mondayOf(st.today) : st.today.slice(0, 8) + '01';
+            const used = st.redemptions.filter(x => x.kidId === kid.id && x.rewardId === r.id
+              && (x.status === 'pending' || x.status === 'approved')
+              && String(x.requestedAt).slice(0, 10) >= start).length;
+            left = Math.max(0, limit - used);
+            perTxt = PER_TH[period] || '';
+          }
+          const can = bal >= Number(r.pointCost) && (left === null || left > 0);
+          return h('div', { key: r.id, className: 'card', style: { padding: 14, textAlign: 'center' } },
+            h('div', { style: { display: 'flex', justifyContent: 'center', color: 'var(--warn)' } }, Icon(r.iconId, 34)),
+            h('div', { style: { fontWeight: 500, margin: '8px 0 2px', fontSize: 14 } }, r.name),
+            h('div', { className: 'row', style: { justifyContent: 'center', gap: 4, fontSize: 13, color: 'var(--muted)' } },
+              Icon('coin', 14, 'var(--warn)'), r.pointCost + ' แต้ม'),
+            left !== null && h('div', { style: { fontSize: 11, color: left > 0 ? 'var(--muted)' : 'var(--bad)' } },
+              left > 0 ? 'แลกได้อีก ' + left + ' ครั้ง' + perTxt : 'ครบแล้ว รอรอบใหม่'),
+            h('button', { className: 'btn', style: { marginTop: 10, padding: '9px 0', fontSize: 15 }, disabled: !can,
+              onClick: () => this.setState({ confirmReward: r, saveErr: '' }) },
+              left === 0 ? 'ครบแล้ว' : bal >= Number(r.pointCost) ? 'แลกเลย' : 'แต้มไม่พอ'));
+        })),
+      myPending.length > 0 && h('div', { style: { marginTop: 18 } },
+        h('h3', null, 'รอผู้ปกครองอนุมัติ'),
+        myPending.map(r => h('div', { key: r.id, className: 'card row', style: { padding: 11, marginBottom: 8 } },
+          Icon('clock', 18, 'var(--warn)'),
+          h('span', null, this.rewardById(r.rewardId).name),
+          h('span', { style: { marginLeft: 'auto', color: 'var(--muted)', fontSize: 13 } }, r.points + ' แต้ม')))),
+      h('div', { className: 'card', style: { padding: 16, marginTop: 18 } },
+        h('h3', { style: { marginTop: 0 } }, 'อยากได้อะไรเพิ่ม?'),
+        h('div', { style: { fontSize: 12, color: 'var(--muted)', marginBottom: 8 } }, 'บอกผู้ปกครอง เดี๋ยวอาจมาเป็นของรางวัลใหม่'),
+        st.saveErr && h('div', { className: 'err' }, st.saveErr),
+        h('div', { className: 'row' },
+          h('input', { placeholder: 'เช่น ตั๋วดูหนัง ไอศกรีม', value: st.wishText,
+            onChange: e => this.setState({ wishText: e.target.value }) }),
+          h('button', { className: 'btn', style: { width: 'auto', padding: '11px 20px' },
+            disabled: st.saving || !st.wishText.trim(),
+            onClick: () => this.run('submitWish', [kid.id, st.wishText.trim()], { wishText: '' }) }, 'ส่ง')),
+        st.wishes.filter(w => w.kidId === kid.id && w.status === 'new').map(w =>
+          h('div', { key: w.id, className: 'row', style: { padding: '7px 0', fontSize: 13, color: 'var(--muted)', gap: 6 } },
+            Icon('clock', 15), w.text,
+            h('span', { style: { marginLeft: 'auto', fontSize: 11 } }, 'รอผู้ปกครองดู')))),
+      st.confirmReward && h('div', { className: 'overlay', onMouseDown: e => { if (e.target === e.currentTarget) this.setState({ confirmReward: null }); } },
+        h('div', { className: 'sheet' },
+          h('h3', { style: { marginTop: 0 } }, 'แลก "' + st.confirmReward.name + '" ใช้ ' + st.confirmReward.pointCost + ' แต้ม?'),
+          h('div', { style: { fontSize: 13, color: 'var(--muted)' } }, 'แต้มจะถูกหักไว้ก่อน รอผู้ปกครองอนุมัติ'),
+          st.saveErr && h('div', { className: 'err' }, st.saveErr),
+          h('button', { className: 'btn', style: { marginTop: 14 }, disabled: st.saving,
+            onClick: () => this.run('redeemReward', [kid.id, st.confirmReward.id], { confirmReward: null }) }, st.saving ? 'กำลังแลก...' : 'ยืนยันแลก'),
+          h('button', { className: 'btn2', style: { marginTop: 8 }, onClick: () => this.setState({ confirmReward: null, saveErr: '' }) }, 'ยกเลิก'))));
+  }
+
+  // ---------- kid: leaderboard ----------
+  renderBoard() {
+    const st = this.state;
+    const mon = mondayOf(st.today);
+    const rows = this.activeKids().map(k => ({ k: k, pts: weekPoints(st.submissions, k.id, mon) }))
+      .sort((a, b) => b.pts - a.pts);
+    const max = Math.max(1, rows.length ? rows[0].pts : 1);
+    const medal = ['#F5C64F', '#C9C9C9', '#D9A05B'];
+    let lastPts = null, lastRank = 0;
+    return h('div', { className: 'wrap' },
+      h('h2', null, 'อันดับสัปดาห์นี้'),
+      rows.map((r, i) => {
+        const rank = (r.pts === lastPts) ? lastRank : i + 1;
+        lastPts = r.pts; lastRank = rank;
+        return h('div', { key: r.k.id, className: 'card row', style: { padding: 13, marginBottom: 10 } },
+          h('div', { className: 'avchip', style: { width: 30, height: 30, background: rank <= 3 ? medal[rank - 1] : '#F1E8DE', fontFamily: 'Mali', fontWeight: 700 } }, rank),
+          AvChip(r.k, 40),
+          h('div', { style: { flex: 1 } },
+            h('div', { style: { fontWeight: 500 } }, r.k.name),
+            h('div', { style: { height: 8, background: '#F1E8DE', borderRadius: 4, marginTop: 4 } },
+              h('div', { style: { height: 8, width: Math.round(r.pts / max * 100) + '%', background: r.k.accentColor, borderRadius: 4 } }))),
+          h('span', { className: 'mali', style: { fontWeight: 700, fontSize: 18 } }, r.pts));
+      }),
+      h('div', { style: { textAlign: 'center', color: 'var(--muted)', fontSize: 12, marginTop: 8 } }, 'เริ่มนับใหม่ทุกวันจันทร์'));
+  }
+
+  // ---------- admin: queue ----------
+  renderQueue() {
+    const st = this.state;
+    const pendSubs = st.submissions.filter(s => s.status === 'pending');
+    const pendReds = st.redemptions.filter(r => r.status === 'pending');
+    const pendWishes = st.wishes.filter(w => w.status === 'new');
+    const tab = st.queueTab;
+    return h('div', { className: 'wrap' },
+      h('div', { className: 'row', style: { marginBottom: 12 } },
+        h('h2', { style: { margin: 0 } }, 'ตรวจงาน'),
+        h('button', { style: { marginLeft: 'auto', background: 'none', color: 'var(--muted)' }, onClick: () => this.logout() }, Icon('x', 20))),
+      h('div', { className: 'seg', style: { marginBottom: 14 } },
+        h('button', { className: tab === 'subs' ? 'on' : '', onClick: () => this.setState({ queueTab: 'subs' }) }, 'งานบ้าน (' + pendSubs.length + ')'),
+        h('button', { className: tab === 'reds' ? 'on' : '', onClick: () => this.setState({ queueTab: 'reds' }) }, 'ของรางวัล (' + pendReds.length + ')'),
+        h('button', { className: tab === 'wish' ? 'on' : '', onClick: () => this.setState({ queueTab: 'wish' }) }, 'คำขอ (' + pendWishes.length + ')')),
+      tab === 'subs' && (pendSubs.length === 0
+        ? h('div', { style: { textAlign: 'center', color: 'var(--muted)', padding: 40 } }, Icon('empty', 54), h('div', { style: { marginTop: 8 } }, 'ไม่มีงานรอตรวจ'))
+        : pendSubs.map(s => {
+            const chore = this.choreById(s.choreId), slot = this.slotById(s.slotId);
+            const kids = String(s.kidIds).split(',').map(id => this.kidById(id));
+            const isTeam = kids.length > 1;
+            const status = slotStatus(slot, new Date(s.submittedAt));
+            const q = st.quality[s.id] || 100;
+            const fullPts = pointsFor(chore.basePoints, status === 'closed' ? 'late' : status, isTeam, st.settings, slot.bonusPct);
+            const pts = Math.round(fullPts * q / 100);
+            return h('div', { key: s.id, className: 'card', style: { padding: 14, marginBottom: 14 } },
+              h('img', { src: s.photoUrl, style: { width: '100%', height: 170, objectFit: 'cover', borderRadius: 12, background: '#F1E8DE' },
+                onClick: () => this.setState({ photoView: s.photoUrl }) }),
+              h('div', { className: 'row', style: { marginTop: 10 } },
+                h('div', { className: 'avchip', style: { width: 38, height: 38, background: 'var(--lemon)' } }, Icon(chore.iconId, 22)),
+                h('div', { style: { flex: 1 } },
+                  h('div', { style: { fontWeight: 500 } }, chore.name),
+                  h('div', { style: { fontSize: 12, color: 'var(--muted)' } }, slot.name + ' ส่งเมื่อ ' + fmtTime(s.submittedAt) + ' น.')),
+                h('span', { className: 'row', style: { gap: 3 } }, Icon('coin', 15, 'var(--warn)'),
+                  h('b', null, pts), q < 100 && h('s', { style: { fontSize: 11, color: 'var(--muted)' } }, fullPts),
+                  isTeam && h('span', { style: { fontSize: 11, color: 'var(--muted)' } }, '/คน'))),
+              h('div', { className: 'row', style: { marginTop: 8 } },
+                kids.map(k => h('span', { key: k.id, className: 'chip', style: { background: (k.accentColor || '#EEE') + '66' } }, AvChip(k, 20), k.name)),
+                isTeam && h('span', { style: { fontSize: 11, color: 'var(--muted)' } }, 'ทำด้วยกัน')),
+              h('div', { className: 'row', style: { marginTop: 10, gap: 6 } },
+                h('span', { style: { fontSize: 12, color: 'var(--muted)' } }, 'คุณภาพงาน:'),
+                [100, 75, 50].map(v => h('button', { key: v, className: 'chip',
+                  style: { background: q === v ? 'var(--sky)' : '#F1E8DE', padding: '7px 13px', fontSize: 13 },
+                  onClick: () => this.setState({ quality: Object.assign({}, st.quality, (o => { const x = {}; x[s.id] = v; return x; })()) }) },
+                  v === 100 ? 'เต็ม' : v + '%'))),
+              st.rejectId === s.id
+                ? h('div', { style: { marginTop: 10 } },
+                    h('input', { placeholder: 'เหตุผล เช่น ยังไม่สะอาด ลองใหม่นะ', value: st.rejectReason,
+                      onChange: e => this.setState({ rejectReason: e.target.value }) }),
+                    st.saveErr && h('div', { className: 'err' }, st.saveErr),
+                    h('div', { className: 'row', style: { marginTop: 8 } },
+                      h('button', { className: 'btn2', style: { flex: 1 }, onClick: () => this.setState({ rejectId: null, rejectReason: '', saveErr: '' }) }, 'กลับ'),
+                      h('button', { className: 'btn', style: { flex: 1, background: '#FBE3DC' }, disabled: st.saving,
+                        onClick: () => this.run('rejectSubmission', [s.id, st.rejectReason], { rejectId: null, rejectReason: '' }) }, 'ยืนยันไม่ผ่าน')))
+                : h('div', { className: 'row', style: { marginTop: 10 } },
+                    h('button', { className: 'btn2', style: { flex: 1 }, onClick: () => this.setState({ rejectId: s.id, rejectReason: '', saveErr: '' }) }, 'ไม่ผ่าน'),
+                    h('button', { className: 'btn row', style: { flex: 2, justifyContent: 'center', gap: 6 }, disabled: st.saving,
+                      onClick: () => this.run('approveSubmission', [s.id, q]) }, Icon('check', 18), 'อนุมัติ' + (q < 100 ? ' (' + q + '%)' : ''))));
+          })),
+      tab === 'reds' && (pendReds.length === 0
+        ? h('div', { style: { textAlign: 'center', color: 'var(--muted)', padding: 40 } }, Icon('empty', 54), h('div', { style: { marginTop: 8 } }, 'ไม่มีรายการแลกรอตรวจ'))
+        : pendReds.map(r => {
+            const kid = this.kidById(r.kidId), rw = this.rewardById(r.rewardId);
+            return h('div', { key: r.id, className: 'card', style: { padding: 14, marginBottom: 12 } },
+              h('div', { className: 'row' },
+                AvChip(kid, 38),
+                h('div', { style: { flex: 1 } },
+                  h('div', { style: { fontWeight: 500 } }, kid.name + ' ขอแลก "' + (rw.name || '') + '"'),
+                  h('div', { style: { fontSize: 12, color: 'var(--muted)' } }, r.points + ' แต้ม')),
+                Icon(rw.iconId || 'gift', 26, 'var(--warn)')),
+              st.saveErr && h('div', { className: 'err' }, st.saveErr),
+              h('div', { className: 'row', style: { marginTop: 10 } },
+                h('button', { className: 'btn2', style: { flex: 1 }, disabled: st.saving, onClick: () => this.run('resolveRedemption', [r.id, false]) }, 'ปฏิเสธ'),
+                h('button', { className: 'btn', style: { flex: 2 }, disabled: st.saving, onClick: () => this.run('resolveRedemption', [r.id, true]) }, 'อนุมัติ')));
+          })),
+      tab === 'wish' && (pendWishes.length === 0
+        ? h('div', { style: { textAlign: 'center', color: 'var(--muted)', padding: 40 } }, Icon('empty', 54), h('div', { style: { marginTop: 8 } }, 'ไม่มีคำขอใหม่'))
+        : pendWishes.map(w => {
+            const kid = this.kidById(w.kidId);
+            return h('div', { key: w.id, className: 'card', style: { padding: 14, marginBottom: 12 } },
+              h('div', { className: 'row' },
+                AvChip(kid, 38),
+                h('div', { style: { flex: 1 } },
+                  h('div', null, kid.name + ' อยากได้ ', h('b', null, '"' + w.text + '"')),
+                  h('div', { style: { fontSize: 12, color: 'var(--muted)' } }, fmtDate(String(w.requestedAt).slice(0, 10)))),
+                Icon('star', 24, 'var(--warn)')),
+              st.saveErr && h('div', { className: 'err' }, st.saveErr),
+              h('div', { className: 'row', style: { marginTop: 10 } },
+                h('button', { className: 'btn2', style: { flex: 1 }, disabled: st.saving,
+                  onClick: () => this.run('resolveWish', [w.id]) }, 'ปิดคำขอ'),
+                h('button', { className: 'btn', style: { flex: 2 }, disabled: st.saving,
+                  onClick: () => this.setState({ edit: { type: 'reward', wishId: w.id,
+                    obj: { name: w.text, iconId: 'gift', pointCost: '100', type: 'prize', limitCount: '', limitPeriod: 'month', active: true } }, saveErr: '' }) }, 'เพิ่มเป็นรางวัล')));
+          })),
+      st.edit && this.renderEditModal(),
+      st.photoView && h('div', { className: 'overlay', style: { alignItems: 'center', background: 'rgba(0,0,0,.85)' }, onClick: () => this.setState({ photoView: null }) },
+        h('img', { src: st.photoView, style: { maxWidth: '96%', maxHeight: '88vh', borderRadius: 10 } })));
+  }
+
+  // ---------- admin: settings ----------
+  saveEdit() {
+    const ed = this.state.edit;
+    const fns = { kid: 'saveKid', chore: 'saveChore', slot: 'saveSlot', reward: 'saveReward', parent: 'saveParent' };
+    const o = ed.obj;
+    if (ed.type === 'slot') {
+      const ok = /^\d{2}:\d{2}$/;
+      if (!ok.test(o.start) || !ok.test(o.end) || !ok.test(o.fullUntil)
+          || !(_mins(o.start) < _mins(o.fullUntil) && _mins(o.fullUntil) <= _mins(o.end))) {
+        this.setState({ saveErr: 'เวลาไม่ถูกต้อง (เริ่ม < ได้เต็มถึง <= จบ)' }); return;
+      }
+      if (!String(o.weekdays)) { this.setState({ saveErr: 'เลือกวันอย่างน้อย 1 วัน' }); return; }
+      if (!o.bonusPct) o.bonusPct = 100;
+    }
+    if (!o.name) { this.setState({ saveErr: 'ใส่ชื่อก่อนนะ' }); return; }
+    this.run(fns[ed.type], ed.type === 'reward' ? [o, ed.wishId || ''] : [o], { edit: null });
+  }
+
+  editField(k, v) {
+    this.setState({ edit: Object.assign({}, this.state.edit, { obj: Object.assign({}, this.state.edit.obj, (o => { const x = {}; x[k] = v; return x; })()) }) });
+  }
+
+  renderEditModal() {
+    const st = this.state, ed = st.edit, o = ed.obj;
+    const F = (label, node) => h('div', null, h('div', { className: 'lbl' }, label), node);
+    let body = null;
+    if (ed.type === 'kid') body = [
+      F('ชื่อ', h('input', { value: o.name, onChange: e => this.editField('name', e.target.value) })),
+      F('ตัวละคร', h('div', { className: 'row', style: { flexWrap: 'wrap' } },
+        AVATARS.map(a => h('button', { key: a, className: 'avchip', style: { width: 46, height: 46, background: o.avatarId === a ? o.accentColor : '#F1E8DE' },
+          onClick: () => this.editField('avatarId', a) }, Icon(a, 28))))),
+      F('สีประจำตัว', h('div', { className: 'row' },
+        SWATCHES.map(c => h('button', { key: c, style: { width: 34, height: 34, borderRadius: '50%', background: c, border: o.accentColor === c ? '3px solid var(--ink)' : 'none' },
+          onClick: () => this.editField('accentColor', c) })))),
+      F('PIN (4 หลัก' + (o.id ? ' — เว้นว่างถ้าไม่เปลี่ยน' : '') + ')',
+        h('input', { type: 'text', inputMode: 'numeric', maxLength: 4, value: o.pin,
+          onChange: e => this.editField('pin', e.target.value.replace(/\D/g, '')) }))
+    ];
+    if (ed.type === 'chore') body = [
+      F('ชื่องาน', h('input', { value: o.name, onChange: e => this.editField('name', e.target.value) })),
+      F('ไอคอน', h('div', { className: 'row', style: { flexWrap: 'wrap' } },
+        CHORE_ICONS.map(ic => h('button', { key: ic, className: 'avchip', style: { width: 46, height: 46, background: o.iconId === ic ? 'var(--lemon)' : '#F1E8DE' },
+          onClick: () => this.editField('iconId', ic) }, Icon(ic, 26))))),
+      F('แต้มเต็ม', h('input', { type: 'text', inputMode: 'numeric', value: o.basePoints,
+        onChange: e => this.editField('basePoints', e.target.value.replace(/\D/g, '')) })),
+      F('ทำได้ช่วงเวลา', h('div', { className: 'row', style: { flexWrap: 'wrap' } },
+        st.slots.filter(s => isOn(s.active)).map(s => {
+          const sel = String(o.slotIds).split(',').includes(s.id);
+          return h('button', { key: s.id, className: 'chip', style: { background: sel ? 'var(--sky)' : '#F1E8DE', padding: '8px 14px', fontSize: 14 },
+            onClick: () => {
+              const ids = String(o.slotIds || '').split(',').filter(x => x && x !== s.id);
+              if (!sel) ids.push(s.id);
+              this.editField('slotIds', ids.join(','));
+            } }, s.name + ' ' + s.start + '-' + s.end);
+        })))
+    ];
+    if (ed.type === 'slot') body = [
+      F('ชื่อช่วง เช่น เช้า', h('input', { value: o.name, onChange: e => this.editField('name', e.target.value) })),
+      h('div', { className: 'row' },
+        F('เริ่ม', h('input', { type: 'text', inputMode: 'numeric', placeholder: '08:00', maxLength: 5, value: o.start, onChange: e => this.editField('start', autoTime(e.target.value)) })),
+        F('ได้เต็มถึง', h('input', { type: 'text', inputMode: 'numeric', placeholder: '09:00', maxLength: 5, value: o.fullUntil, onChange: e => this.editField('fullUntil', autoTime(e.target.value)) })),
+        F('จบ', h('input', { type: 'text', inputMode: 'numeric', placeholder: '10:00', maxLength: 5, value: o.end, onChange: e => this.editField('end', autoTime(e.target.value)) }))),
+      F('ตัวคูณแต้ม (%) เช่น 150 = ช่วงนี้ได้แต้มมากกว่าปกติ 1.5 เท่า',
+        h('input', { type: 'text', inputMode: 'numeric', placeholder: '100', value: o.bonusPct,
+          onChange: e => this.editField('bonusPct', e.target.value.replace(/\D/g, '')) })),
+      F('วันที่เปิด', h('div', { className: 'row', style: { gap: 6 } },
+        DAY_TH.map((d, i) => {
+          const sel = String(o.weekdays).split(',').includes(String(i));
+          return h('button', { key: i, className: 'daychip' + (sel ? ' on' : ''),
+            onClick: () => {
+              const ds = String(o.weekdays || '').split(',').filter(x => x !== '' && x !== String(i));
+              if (!sel) ds.push(String(i));
+              this.editField('weekdays', ds.sort().join(','));
+            } }, d);
+        })))
+    ];
+    if (ed.type === 'parent') body = [
+      F('ชื่อ เช่น พ่อ แม่', h('input', { value: o.name, onChange: e => this.editField('name', e.target.value) })),
+      F('ชื่อผู้ใช้ (สำหรับเข้าระบบ)', h('input', { value: o.username, autoCapitalize: 'none', onChange: e => this.editField('username', e.target.value.trim()) })),
+      F('รหัสผ่าน' + (o.id ? ' (เว้นว่างถ้าไม่เปลี่ยน)' : ''),
+        h('input', { type: 'password', value: o.password, onChange: e => this.editField('password', e.target.value) }))
+    ];
+    if (ed.type === 'reward') body = [
+      F('ชื่อรางวัล', h('input', { value: o.name, onChange: e => this.editField('name', e.target.value) })),
+      F('ไอคอน', h('div', { className: 'row' },
+        REWARD_ICONS.map(ic => h('button', { key: ic, className: 'avchip', style: { width: 46, height: 46, background: o.iconId === ic ? 'var(--lemon)' : '#F1E8DE' },
+          onClick: () => this.editField('iconId', ic) }, Icon(ic, 26))))),
+      F('ใช้แต้ม', h('input', { type: 'text', inputMode: 'numeric', value: o.pointCost,
+        onChange: e => this.editField('pointCost', e.target.value.replace(/\D/g, '')) })),
+      F('ประเภท', h('select', { value: o.type, onChange: e => this.editField('type', e.target.value) },
+        h('option', { value: 'money' }, 'เงินค่าขนม'),
+        h('option', { value: 'privilege' }, 'สิทธิพิเศษ'),
+        h('option', { value: 'prize' }, 'ของรางวัล'))),
+      F('จำกัดจำนวน (เว้นว่าง = ไม่จำกัด)', h('div', { className: 'row' },
+        h('input', { type: 'text', inputMode: 'numeric', placeholder: 'เช่น 1', value: o.limitCount,
+          onChange: e => this.editField('limitCount', e.target.value.replace(/\D/g, '')) }),
+        h('select', { value: o.limitPeriod || 'month', style: { width: 150 },
+          onChange: e => this.editField('limitPeriod', e.target.value) },
+          h('option', { value: 'day' }, 'ต่อวัน'),
+          h('option', { value: 'week' }, 'ต่อสัปดาห์'),
+          h('option', { value: 'month' }, 'ต่อเดือน'))))
+    ];
+    return h('div', { className: 'overlay', onMouseDown: e => { if (e.target === e.currentTarget) this.setState({ edit: null }); } },
+      h('div', { className: 'sheet' },
+        h('h3', { style: { marginTop: 0 } }, o.id ? 'แก้ไข' : 'เพิ่มใหม่'),
+        body,
+        o.id && F('', h('label', { className: 'row', style: { marginTop: 12 } },
+          h('input', { type: 'checkbox', style: { width: 20, height: 20 }, checked: isOn(o.active), onChange: e => this.editField('active', e.target.checked) }),
+          'เปิดใช้งาน')),
+        st.saveErr && h('div', { className: 'err' }, st.saveErr),
+        h('button', { className: 'btn', style: { marginTop: 14 }, disabled: st.saving, onClick: () => this.saveEdit() }, st.saving ? 'กำลังบันทึก...' : 'บันทึก'),
+        h('button', { className: 'btn2', style: { marginTop: 8 }, onClick: () => this.setState({ edit: null, saveErr: '' }) }, 'ยกเลิก')));
+  }
+
+  renderSettings() {
+    const st = this.state;
+    const rd = st.ratesDraft || { lateRatePct: st.settings.lateRatePct, teamworkRatePct: st.settings.teamworkRatePct };
+    const section = (title, items, renderItem, newObj, type) => h('div', { className: 'card', style: { padding: 16, marginBottom: 14 } },
+      h('div', { className: 'row', style: { marginBottom: 8 } },
+        h('h3', { style: { margin: 0 } }, title),
+        h('button', { className: 'chip', style: { background: 'var(--mint)', marginLeft: 'auto', padding: '7px 14px', fontSize: 13 },
+          onClick: () => this.setState({ edit: { type: type, obj: newObj }, saveErr: '' }) }, '+ เพิ่ม')),
+      items.map(renderItem));
+    return h('div', { className: 'wrap' },
+      h('div', { className: 'row', style: { marginBottom: 12 } },
+        h('h2', { style: { margin: 0 } }, 'ตั้งค่า'),
+        h('button', { style: { marginLeft: 'auto', background: 'none', color: 'var(--muted)' }, onClick: () => this.logout() }, Icon('x', 20))),
+      section('เด็กๆ', st.kids, k => h('div', { key: k.id, className: 'row', style: { padding: '7px 0', opacity: isOn(k.active) ? 1 : 0.45 } },
+        AvChip(k, 34), h('span', null, k.name),
+        h('button', { style: { marginLeft: 'auto', background: 'none', color: 'var(--muted)', textDecoration: 'underline', fontSize: 13 },
+          onClick: () => this.setState({ edit: { type: 'kid', obj: Object.assign({}, k, { pin: '' }) }, saveErr: '' }) }, 'แก้ไข')),
+        { name: '', avatarId: 'cat', pin: '', accentColor: SWATCHES[0], active: true }, 'kid'),
+      section('งานบ้าน', st.chores, c => h('div', { key: c.id, className: 'row', style: { padding: '7px 0', opacity: isOn(c.active) ? 1 : 0.45 } },
+        h('div', { className: 'avchip', style: { width: 34, height: 34, background: 'var(--lemon)' } }, Icon(c.iconId, 20)),
+        h('span', null, c.name),
+        h('span', { style: { fontSize: 12, color: 'var(--muted)' } }, c.basePoints + ' แต้ม'),
+        h('button', { style: { marginLeft: 'auto', background: 'none', color: 'var(--muted)', textDecoration: 'underline', fontSize: 13 },
+          onClick: () => this.setState({ edit: { type: 'chore', obj: Object.assign({}, c) }, saveErr: '' }) }, 'แก้ไข')),
+        { name: '', iconId: 'broom', basePoints: '10', slotIds: '', active: true }, 'chore'),
+      section('ช่วงเวลา', st.slots, s => h('div', { key: s.id, className: 'row', style: { padding: '7px 0', opacity: isOn(s.active) ? 1 : 0.45 } },
+        Icon('clock', 20, 'var(--muted)'),
+        h('span', null, s.name),
+        h('span', { style: { fontSize: 12, color: 'var(--muted)' } }, s.start + '-' + s.end + ' เต็มถึง ' + s.fullUntil + ((Number(s.bonusPct) || 100) !== 100 ? ' x' + Number(s.bonusPct) / 100 : '')),
+        h('button', { style: { marginLeft: 'auto', background: 'none', color: 'var(--muted)', textDecoration: 'underline', fontSize: 13 },
+          onClick: () => this.setState({ edit: { type: 'slot', obj: Object.assign({}, s) }, saveErr: '' }) }, 'แก้ไข')),
+        { name: '', start: '', end: '', fullUntil: '', weekdays: '0,1,2,3,4,5,6', bonusPct: '100', active: true }, 'slot'),
+      section('ของรางวัล', st.rewards, r => h('div', { key: r.id, className: 'row', style: { padding: '7px 0', opacity: isOn(r.active) ? 1 : 0.45 } },
+        Icon(r.iconId, 20, 'var(--warn)'),
+        h('span', null, r.name),
+        h('span', { style: { fontSize: 12, color: 'var(--muted)' } }, r.pointCost + ' แต้ม'),
+        h('button', { style: { marginLeft: 'auto', background: 'none', color: 'var(--muted)', textDecoration: 'underline', fontSize: 13 },
+          onClick: () => this.setState({ edit: { type: 'reward', obj: Object.assign({}, r) }, saveErr: '' }) }, 'แก้ไข')),
+        { name: '', iconId: 'gift', pointCost: '50', type: 'privilege', limitCount: '', limitPeriod: 'month', active: true }, 'reward'),
+      h('div', { className: 'card', style: { padding: 16, marginBottom: 14 } },
+        h('h3', { style: { marginTop: 0 } }, 'อัตราแต้ม'),
+        h('div', { className: 'row' },
+          h('div', { style: { flex: 1 } },
+            h('div', { className: 'lbl' }, 'ส่งช้าได้ (%)'),
+            h('input', { type: 'text', inputMode: 'numeric', value: rd.lateRatePct,
+              onChange: e => this.setState({ ratesDraft: Object.assign({}, rd, { lateRatePct: e.target.value.replace(/\D/g, '') }) }) })),
+          h('div', { style: { flex: 1 } },
+            h('div', { className: 'lbl' }, 'ทำด้วยกันได้คนละ (%)'),
+            h('input', { type: 'text', inputMode: 'numeric', value: rd.teamworkRatePct,
+              onChange: e => this.setState({ ratesDraft: Object.assign({}, rd, { teamworkRatePct: e.target.value.replace(/\D/g, '') }) }) }))),
+        st.ratesDraft && h('button', { className: 'btn', style: { marginTop: 12 }, disabled: st.saving,
+          onClick: () => this.run('saveRates', [{ lateRatePct: Number(rd.lateRatePct) || 0, teamworkRatePct: Number(rd.teamworkRatePct) || 0 }], { ratesDraft: null }) }, 'บันทึกอัตรา')),
+      section('ผู้ปกครอง', st.parents, p => h('div', { key: p.id, className: 'row', style: { padding: '7px 0', opacity: isOn(p.active) ? 1 : 0.45 } },
+        Icon('users', 20, 'var(--muted)'),
+        h('span', null, p.name),
+        h('span', { style: { fontSize: 12, color: 'var(--muted)' } }, p.username),
+        h('button', { style: { marginLeft: 'auto', background: 'none', color: 'var(--muted)', textDecoration: 'underline', fontSize: 13 },
+          onClick: () => this.setState({ edit: { type: 'parent', obj: Object.assign({}, p, { password: '' }) }, saveErr: '' }) }, 'แก้ไข')),
+        { name: '', username: '', password: '', active: true }, 'parent'),
+      st.edit && this.renderEditModal());
+  }
+
+  // ---------- admin: dashboard ----------
+  renderDashboard() {
+    const st = this.state;
+    const mon = mondayOf(st.today);
+    const monthStart = st.today.slice(0, 8) + '01';
+    return h('div', { className: 'wrap' },
+      h('div', { className: 'row', style: { marginBottom: 12 } },
+        h('h2', { style: { margin: 0 } }, 'สรุปสัปดาห์นี้'),
+        h('button', { style: { marginLeft: 'auto', background: 'none', color: 'var(--muted)' }, onClick: () => this.logout() }, Icon('x', 20))),
+      this.activeKids().map(k => {
+        const wk = weekPoints(st.submissions, k.id, mon);
+        const done = st.submissions.filter(s => s.status === 'approved' && s.date >= mon
+          && String(s.kidIds).split(',').includes(k.id)).length;
+        const monthPts = st.submissions.filter(s => s.status === 'approved' && s.date >= monthStart
+          && String(s.kidIds).split(',').includes(k.id))
+          .reduce((a, s) => a + (Number(s.pointsAwardedPerKid) || 0), 0);
+        const prevStart = _addDays(monthStart, -1).slice(0, 8) + '01';
+        const prevPts = st.submissions.filter(s => s.status === 'approved'
+          && s.date >= prevStart && s.date < monthStart
+          && String(s.kidIds).split(',').includes(k.id))
+          .reduce((a, s) => a + (Number(s.pointsAwardedPerKid) || 0), 0);
+        const days = [0, 1, 2, 3, 4, 5, 6].map(i => {
+          const d = _addDays(mon, i);
+          return st.submissions.filter(s => s.status === 'approved' && s.date === d
+            && String(s.kidIds).split(',').includes(k.id))
+            .reduce((a, s) => a + (Number(s.pointsAwardedPerKid) || 0), 0);
+        });
+        const maxD = Math.max(1, Math.max.apply(null, days));
+        return h('div', { key: k.id, className: 'card', style: { padding: 16, marginBottom: 14 } },
+          h('div', { className: 'row' },
+            AvChip(k, 44),
+            h('div', null,
+              h('div', { className: 'mali', style: { fontWeight: 600, fontSize: 17 } }, k.name),
+              h('div', { style: { fontSize: 12, color: 'var(--muted)' } },
+                'ทำต่อเนื่อง ' + this.streakOf(k.id) + ' วัน')),
+            h('div', { style: { marginLeft: 'auto', textAlign: 'right' } },
+              h('div', { className: 'mali', style: { fontSize: 22, fontWeight: 700 } }, wk),
+              h('div', { style: { fontSize: 11, color: 'var(--muted)' } }, 'แต้มสัปดาห์นี้'))),
+          h('div', { className: 'row', style: { alignItems: 'flex-end', gap: 6, height: 52, marginTop: 12 } },
+            days.map((p, i) => h('div', { key: i, style: { flex: 1, textAlign: 'center' } },
+              h('div', { style: { height: Math.round(p / maxD * 40), minHeight: 2, background: k.accentColor, borderRadius: 4 } }),
+              h('div', { style: { fontSize: 10, color: 'var(--muted)', marginTop: 2 } }, DAY_TH[(i + 1) % 7])))),
+          h('div', { className: 'row', style: { marginTop: 10, fontSize: 12, color: 'var(--muted)', justifyContent: 'space-between', flexWrap: 'wrap' } },
+            h('span', null, 'งานที่ผ่าน ' + done + ' ครั้ง'),
+            h('span', null, 'เดือนนี้ ' + monthPts + ' แต้ม'),
+            h('span', null, 'เดือนที่แล้ว ' + prevPts + ' แต้ม'),
+            h('span', null, 'คงเหลือ ' + (st.balances[k.id] || 0) + ' แต้ม')));
+      }));
+  }
+
+  // ---------- nav + root ----------
+  renderNav() {
+    const st = this.state;
+    const items = st.role === 'kid'
+      ? [['home', 'home', 'หน้าแรก'], ['points', 'coin', 'แต้มของฉัน'], ['shop', 'gift', 'ของรางวัล'], ['board', 'trophy', 'อันดับ']]
+      : [['queue', 'check', 'ตรวจงาน'], ['dashboard', 'star', 'สรุป'], ['settings', 'settings', 'ตั้งค่า']];
+    return h('div', { className: 'nav' },
+      items.map(it => h('button', { key: it[0], className: st.screen === it[0] ? 'on' : '', onClick: () => this.go(it[0]) },
+        Icon(it[1], 21), it[2])));
+  }
+
+  render() {
+    const st = this.state;
+    if (!st.role) return this.renderLogin();
+    let body;
+    if (st.role === 'kid') {
+      body = st.screen === 'points' ? this.renderPoints()
+           : st.screen === 'shop' ? this.renderShop()
+           : st.screen === 'board' ? this.renderBoard()
+           : this.renderHome();
+    } else {
+      body = st.screen === 'settings' ? this.renderSettings()
+           : st.screen === 'dashboard' ? this.renderDashboard()
+           : this.renderQueue();
+    }
+    return h('div', null, body, this.renderNav());
+  }
+}
+ReactDOM.createRoot(document.getElementById('root')).render(h(App));
+</script>
